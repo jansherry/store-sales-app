@@ -1,0 +1,2446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="StoreSales" />
+  <link id="pwa-manifest-link" rel="manifest" href="" />
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" href="" />
+  <title>Retail Store Sales Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Chart.js for Interactive Bar Graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    /* Smooth scrollbars for responsive data tables */
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Tabular numbers for aligned currency columns */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Hide number input arrows for cleaner look */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Toast / Message Box Container (Replaces alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden flex items-center justify-center">
+    <div class="bg-white rounded-2xl shadow-xl px-6 py-5 flex items-center gap-4">
+      <div class="w-6 h-6 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+      <span id="loading-text" class="text-sm font-medium text-slate-700">Loading your sales data...</span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- AUTHENTICATION SCREEN (Shown when logged out)                         -->
+  <!-- ===================================================================== -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden">
+      <div class="p-8 pb-6 bg-slate-900 text-white">
+        <div class="flex items-center gap-3 mb-1">
+          <div id="auth-logo-container" class="w-11 h-11 rounded-2xl bg-indigo-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 overflow-hidden shrink-0">
+            <img id="auth-logo-img" src="" alt="Store Logo" class="hidden w-full h-full object-cover" />
+            <svg id="auth-logo-svg" class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="store-brand-name text-xl font-bold tracking-tight">StoreSales Pro</h1>
+            <p class="text-xs text-slate-300">Daily, Monthly &amp; Yearly Retail Tracker</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-8">
+        <!-- Toggle Sign In / Register -->
+        <div class="flex bg-slate-100 p-1 rounded-xl mb-6">
+          <button type="button" id="tab-signin" class="flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition">Sign In</button>
+          <button type="button" id="tab-signup" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition">Create Account</button>
+        </div>
+
+        <form id="auth-form" class="space-y-4">
+          <div id="name-field-wrap" class="hidden">
+            <label for="auth-name" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Store / Owner Name</label>
+            <input id="auth-name" type="text" placeholder="e.g., My Sari-Sari Store" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 text-sm transition" />
+          </div>
+          <div>
+            <label for="auth-email" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Email Address</label>
+            <input id="auth-email" type="email" required placeholder="owner@example.com" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 text-sm transition" />
+          </div>
+          <div>
+            <label for="auth-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Password</label>
+            <input id="auth-password" type="password" required minlength="6" placeholder="••••••••" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 text-sm transition" />
+          </div>
+
+          <p id="auth-error" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></p>
+
+          <button type="submit" id="auth-submit-btn" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-lg shadow-indigo-600/20 transition active:scale-[0.99]">
+            Sign In to Dashboard
+          </button>
+        </form>
+
+        <div class="relative my-6">
+          <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+          <div class="relative flex justify-center text-xs"><span class="bg-white px-3 text-slate-400 font-medium">or continue quickly</span></div>
+        </div>
+
+        <button type="button" id="btn-guest-login" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+          </svg>
+          Quick Access (Anonymous Owner Session)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN DASHBOARD APPLICATION (Shown when logged in)                     -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+
+    <!-- Top Header / Navigation -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <!-- Brand -->
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" id="btn-header-logo" title="Click to customize store logo, name & background" class="w-9 h-9 rounded-xl bg-indigo-600 hover:opacity-90 flex items-center justify-center text-white shrink-0 shadow-sm overflow-hidden transition">
+            <img id="header-logo-img" src="" alt="Store Logo" class="hidden w-full h-full object-cover" />
+            <svg id="header-logo-svg" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+            </svg>
+          </button>
+          <div class="truncate">
+            <h1 class="store-brand-name text-base sm:text-lg font-bold text-slate-900 leading-tight truncate">StoreSales Pro</h1>
+            <p class="text-[11px] text-slate-500 hidden sm:block">Personal Retail Store Sales Tracker (₱)</p>
+          </div>
+        </div>
+
+        <!-- View Switcher (Desktop) -->
+        <nav class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl">
+          <button data-view="daily" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-semibold transition">Daily / Monthly Sheet</button>
+          <button data-view="monthly" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-semibold transition">Monthly Graphs</button>
+          <button data-view="yearly" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-semibold transition">Yearly Overview</button>
+          <button data-view="suppliers" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-semibold transition">Suppliers</button>
+        </nav>
+
+        <!-- User Profile, Settings & Logout -->
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <button type="button" id="btn-open-settings" title="Customize Store Settings" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span class="hidden lg:inline text-xs font-semibold">Customize</span>
+          </button>
+          <div class="text-right hidden sm:block">
+            <p id="user-display-name" class="text-xs font-semibold text-slate-800 leading-tight">Owner</p>
+            <p id="user-display-email" class="text-[11px] text-slate-500 leading-tight truncate max-w-[160px]"></p>
+          </div>
+          <button id="btn-logout" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-600 text-xs font-semibold transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
+            </svg>
+            <span>Logout</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile View Switcher -->
+      <div class="md:hidden px-4 pb-3 flex gap-1.5 overflow-x-auto">
+        <button data-view="daily" class="nav-btn flex-1 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold transition">Daily Sheet</button>
+        <button data-view="monthly" class="nav-btn flex-1 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold transition">Monthly Graphs</button>
+        <button data-view="yearly" class="nav-btn flex-1 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold transition">Yearly View</button>
+        <button data-view="suppliers" class="nav-btn flex-1 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold transition">Suppliers</button>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+      <!-- Toolbar: Date Selector & Action Buttons -->
+      <section id="main-toolbar" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <!-- Month Selector (Shown on Daily & Monthly views) -->
+          <div id="month-selector-wrap" class="flex items-center gap-2">
+            <label for="select-month" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Month</label>
+            <select id="select-month" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 cursor-pointer">
+              <option value="1">January</option>
+              <option value="2">February</option>
+              <option value="3">March</option>
+              <option value="4">April</option>
+              <option value="5">May</option>
+              <option value="6">June</option>
+              <option value="7">July</option>
+              <option value="8">August</option>
+              <option value="9">September</option>
+              <option value="10">October</option>
+              <option value="11">November</option>
+              <option value="12">December</option>
+            </select>
+          </div>
+
+          <!-- Year Selector -->
+          <div class="flex items-center gap-2">
+            <label for="select-year" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Year</label>
+            <select id="select-year" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 cursor-pointer"></select>
+          </div>
+
+          <span id="period-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold">
+            <span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
+            <span id="period-badge-text">January 2026</span>
+          </span>
+          <span id="network-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold" title="Offline sync status">
+            <span id="network-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <span id="network-text">Online</span>
+          </span>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="btn-export-csv" class="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            Export CSV
+          </button>
+          <button id="btn-quick-add" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Add / Edit Day
+          </button>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 1: DAILY / MONTHLY SHEET                                     -->
+      <!-- ================================================================= -->
+      <div id="view-daily" class="space-y-6">
+        <!-- Pinned Monthly Summary KPI Cards -->
+        <section>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">Monthly Overall Totals</h2>
+            <span class="text-xs text-slate-400">Auto-calculated from all days in <span class="current-period-label font-medium text-slate-600"></span></span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+            <!-- Morning -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-600">Morning Sales</p>
+              <p id="kpi-morning" class="text-base sm:text-lg font-bold text-slate-900 mt-1 tabular-nums">₱0.00</p>
+            </div>
+            <!-- Evening -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600">Evening Sales</p>
+              <p id="kpi-evening" class="text-base sm:text-lg font-bold text-slate-900 mt-1 tabular-nums">₱0.00</p>
+            </div>
+            <!-- Total Daily (Store Sales) -->
+            <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-sm col-span-2 sm:col-span-1">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Total Daily Sales</p>
+              <p id="kpi-daily-total" class="text-base sm:text-lg font-bold mt-1 tabular-nums">₱0.00</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">Morning + Evening</p>
+            </div>
+            <!-- GCash -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-sky-600">GCash Sales</p>
+              <p id="kpi-gcash" class="text-base sm:text-lg font-bold text-slate-900 mt-1 tabular-nums">₱0.00</p>
+            </div>
+            <!-- Soleco -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-orange-600">Soleco Sales</p>
+              <p id="kpi-soleco" class="text-base sm:text-lg font-bold text-slate-900 mt-1 tabular-nums">₱0.00</p>
+            </div>
+            <!-- KTV -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-fuchsia-600">KTV Sales</p>
+              <p id="kpi-ktv" class="text-base sm:text-lg font-bold text-slate-900 mt-1 tabular-nums">₱0.00</p>
+            </div>
+            <!-- Combined Grand Total -->
+            <div class="bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-2xl p-4 shadow-sm col-span-2 sm:col-span-3 lg:col-span-1">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-indigo-100">Combined Total</p>
+              <p id="kpi-grand-total" class="text-base sm:text-lg font-extrabold mt-1 tabular-nums">₱0.00</p>
+              <p class="text-[10px] text-indigo-100/80 mt-0.5">All Streams</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Daily Data Table -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Daily Sales Sheet — <span class="current-period-label"></span></h3>
+              <p class="text-xs text-slate-500">Click any row or the Edit button to record or update sales for that day.</p>
+            </div>
+            <div class="text-xs text-slate-500 font-medium">
+              Days recorded: <span id="recorded-days-count" class="text-slate-900 font-bold">0</span> / <span id="total-days-count">31</span>
+            </div>
+          </div>
+
+          <div class="table-scroll overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[920px]">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3.5 px-4 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">Date</th>
+                  <th class="py-3.5 px-4 text-right text-amber-700">Morning Sales (₱)</th>
+                  <th class="py-3.5 px-4 text-right text-indigo-700">Evening Sales (₱)</th>
+                  <th class="py-3.5 px-4 text-right text-emerald-700 bg-emerald-50/50">Total Daily (₱)</th>
+                  <th class="py-3.5 px-4 text-right text-sky-700">GCash Sales (₱)</th>
+                  <th class="py-3.5 px-4 text-right text-orange-700">Soleco Sales (₱)</th>
+                  <th class="py-3.5 px-4 text-right text-fuchsia-700">KTV Sales (₱)</th>
+                  <th class="py-3.5 px-4 text-right text-slate-900 bg-slate-100/70">Grand Total (₱)</th>
+                  <th class="py-3.5 px-4 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="daily-table-body" class="divide-y divide-slate-100 text-sm">
+                <!-- Populated dynamically via JS -->
+              </tbody>
+              <tfoot id="daily-table-footer" class="bg-slate-900 text-white font-bold text-sm sticky bottom-0">
+                <tr>
+                  <td class="py-4 px-4 sticky left-0 bg-slate-900 border-r border-slate-700">Monthly Total</td>
+                  <td id="foot-morning" class="py-4 px-4 text-right tabular-nums text-amber-300">₱0.00</td>
+                  <td id="foot-evening" class="py-4 px-4 text-right tabular-nums text-indigo-300">₱0.00</td>
+                  <td id="foot-daily" class="py-4 px-4 text-right tabular-nums text-emerald-300 bg-slate-800">₱0.00</td>
+                  <td id="foot-gcash" class="py-4 px-4 text-right tabular-nums text-sky-300">₱0.00</td>
+                  <td id="foot-soleco" class="py-4 px-4 text-right tabular-nums text-orange-300">₱0.00</td>
+                  <td id="foot-ktv" class="py-4 px-4 text-right tabular-nums text-fuchsia-300">₱0.00</td>
+                  <td id="foot-grand" class="py-4 px-4 text-right tabular-nums text-white bg-indigo-700">₱0.00</td>
+                  <td class="py-4 px-4 text-center text-xs text-slate-400 font-normal">Overall</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <!-- Monthly Expenses & Final Computation Tables -->
+        <section class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+
+          <!-- 1. Monthly Expenses Computation Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Monthly Expenses — <span class="current-period-label"></span></h3>
+                <p class="text-xs text-slate-500">Record utilities, rentals, salaries, and miscellaneous costs.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="expenses-save-status" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Saved</span>
+                <button type="button" id="btn-save-expenses" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Save</button>
+              </div>
+            </div>
+
+            <div class="p-5 space-y-5">
+              <!-- Fixed Utilities & Rentals -->
+              <div class="space-y-3">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Fixed Monthly Expenses</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                  <label for="exp-electricity" class="text-sm font-semibold text-slate-700">Electricity</label>
+                  <div class="relative">
+                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">₱</span>
+                    <input id="exp-electricity" type="number" step="0.01" min="0" placeholder="0.00" class="exp-fixed-input w-full pl-8 pr-3.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                  <label for="exp-water" class="text-sm font-semibold text-slate-700">Water</label>
+                  <div class="relative">
+                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">₱</span>
+                    <input id="exp-water" type="number" step="0.01" min="0" placeholder="0.00" class="exp-fixed-input w-full pl-8 pr-3.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                  <label for="exp-rentals" class="text-sm font-semibold text-slate-700">Rentals</label>
+                  <div class="relative">
+                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">₱</span>
+                    <input id="exp-rentals" type="number" step="0.01" min="0" placeholder="0.00" class="exp-fixed-input w-full pl-8 pr-3.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Dynamic Salary Section -->
+              <div class="pt-4 border-t border-slate-100 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Salary Entries</p>
+                  <button type="button" id="btn-add-salary" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">+ Add Salary Entry</button>
+                </div>
+                <div id="salary-list" class="space-y-2">
+                  <!-- Dynamic salary rows rendered via JS -->
+                </div>
+              </div>
+
+              <!-- Dynamic Miscellaneous Section -->
+              <div class="pt-4 border-t border-slate-100 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Other Miscellaneous</p>
+                  <button type="button" id="btn-add-misc" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">+ Add Item</button>
+                </div>
+                <div id="misc-list" class="space-y-2">
+                  <!-- Dynamic misc rows rendered via JS -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Expenses Total Footer -->
+            <div class="px-5 py-4 bg-rose-600 text-white flex items-center justify-between">
+              <span class="text-sm font-bold">Total Monthly Expenses</span>
+              <span id="calc-total-expenses" class="text-lg font-extrabold tabular-nums">₱0.00</span>
+            </div>
+          </div>
+
+          <!-- 2. Final Monthly Computation Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/70">
+              <h3 class="text-base font-bold text-slate-900">Final Monthly Computation — <span class="current-period-label"></span></h3>
+              <p class="text-xs text-slate-500">Live net calculation with adjustable percentage deduction &amp; expenses.</p>
+            </div>
+
+            <div class="table-scroll overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <tbody class="divide-y divide-slate-100">
+                  <tr>
+                    <td class="py-3 px-5 text-slate-600 font-medium">Overall Total Daily Sales (Morning + Evening)</td>
+                    <td id="calc-daily-total" class="py-3 px-5 text-right font-semibold tabular-nums text-slate-900">₱0.00</td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 px-5 text-slate-600 font-medium">Overall KTV Sales</td>
+                    <td id="calc-ktv-total" class="py-3 px-5 text-right font-semibold tabular-nums text-fuchsia-700">₱0.00</td>
+                  </tr>
+                  <tr class="bg-slate-50/80">
+                    <td class="py-3 px-5 font-bold text-slate-800">Subtotal (Total Daily + KTV Sales)</td>
+                    <td id="calc-daily-ktv-sub" class="py-3 px-5 text-right font-bold tabular-nums text-slate-900">₱0.00</td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 px-5 text-slate-700 font-medium">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span>Less Deduction Percentage</span>
+                        <div class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2 py-0.5">
+                          <input id="input-less-percent" type="number" step="0.1" min="0" max="100" value="12" class="w-14 text-right text-xs font-bold text-indigo-700 focus:outline-none tabular-nums" />
+                          <span class="text-xs font-bold text-slate-500 ml-0.5">%</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td id="calc-less-amount" class="py-3 px-5 text-right font-semibold tabular-nums text-rose-600">-₱0.00</td>
+                  </tr>
+                  <tr class="bg-indigo-50/50">
+                    <td class="py-3 px-5 font-bold text-indigo-900">Net After Less <span id="calc-less-label">12</span>%</td>
+                    <td id="calc-net-after-less" class="py-3 px-5 text-right font-bold tabular-nums text-indigo-900">₱0.00</td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 px-5 text-slate-600 font-medium">Add: Overall GCash Sales</td>
+                    <td id="calc-gcash-total" class="py-3 px-5 text-right font-semibold tabular-nums text-sky-700">₱0.00</td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 px-5 text-slate-600 font-medium">Add: Overall Soleco Sales</td>
+                    <td id="calc-soleco-total" class="py-3 px-5 text-right font-semibold tabular-nums text-orange-700">₱0.00</td>
+                  </tr>
+                  <tr class="bg-slate-900 text-white">
+                    <td class="py-3.5 px-5 font-bold">Grand Total of All</td>
+                    <td id="calc-grand-all" class="py-3.5 px-5 text-right font-extrabold tabular-nums text-base">₱0.00</td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 px-5 text-rose-700 font-semibold">Less: Total Monthly Expenses</td>
+                    <td id="calc-less-expenses" class="py-3 px-5 text-right font-bold tabular-nums text-rose-600">-₱0.00</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Final Monthly Total Highlight -->
+            <div id="final-total-banner" class="px-5 py-5 bg-emerald-50 border-t border-emerald-200 flex items-center justify-between gap-4">
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-emerald-700" id="final-total-label">Final Monthly Total</p>
+                <p class="text-[11px] text-emerald-600/80" id="final-total-sub">Net balance after deduction &amp; expenses</p>
+              </div>
+              <span id="calc-final-monthly" class="text-2xl font-extrabold tabular-nums text-emerald-700">₱0.00</span>
+            </div>
+          </div>
+
+        </section>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 2: MONTHLY GRAPHS                                            -->
+      <!-- ================================================================= -->
+      <div id="view-monthly" class="hidden space-y-6">
+        <!-- Monthly Summary Strip -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Monthly Summary — <span class="current-period-label"></span></h3>
+              <p class="text-xs text-slate-500">Overall totals across all sales streams for the selected month.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+            <div class="rounded-xl bg-amber-50/70 border border-amber-100 p-3">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-amber-700">Morning</p>
+              <p id="sum-morning" class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">₱0.00</p>
+            </div>
+            <div class="rounded-xl bg-indigo-50/70 border border-indigo-100 p-3">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-700">Evening</p>
+              <p id="sum-evening" class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">₱0.00</p>
+            </div>
+            <div class="rounded-xl bg-emerald-50/70 border border-emerald-100 p-3">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Total Daily</p>
+              <p id="sum-daily" class="text-sm font-bold text-emerald-800 mt-0.5 tabular-nums">₱0.00</p>
+            </div>
+            <div class="rounded-xl bg-sky-50/70 border border-sky-100 p-3">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-sky-700">GCash</p>
+              <p id="sum-gcash" class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">₱0.00</p>
+            </div>
+            <div class="rounded-xl bg-orange-50/70 border border-orange-100 p-3">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-orange-700">Soleco</p>
+              <p id="sum-soleco" class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">₱0.00</p>
+            </div>
+            <div class="rounded-xl bg-fuchsia-50/70 border border-fuchsia-100 p-3">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-fuchsia-700">KTV</p>
+              <p id="sum-ktv" class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">₱0.00</p>
+            </div>
+            <div class="rounded-xl bg-slate-900 text-white p-3 col-span-2 sm:col-span-3 lg:col-span-1">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-300">Grand Total</p>
+              <p id="sum-grand" class="text-sm font-extrabold mt-0.5 tabular-nums">₱0.00</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Charts Grid -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Daily Sales Bar Chart -->
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Daily Store Sales Bar Graph</h3>
+                <p class="text-xs text-slate-500">Day-by-day Morning, Evening, and Total Daily sales.</p>
+              </div>
+              <div class="inline-flex bg-slate-100 p-1 rounded-lg self-start sm:self-auto">
+                <button type="button" id="chart-mode-stacked" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition">Morning vs Evening</button>
+                <button type="button" id="chart-mode-total" class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-500 hover:text-slate-700 transition">Total Daily</button>
+              </div>
+            </div>
+            <div class="relative h-80 w-full">
+              <canvas id="daily-sales-chart"></canvas>
+            </div>
+          </div>
+
+          <!-- Category Breakdown Bar Chart -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="mb-4">
+              <h3 class="text-base font-bold text-slate-900">Category Breakdown</h3>
+              <p class="text-xs text-slate-500">Monthly totals by revenue stream.</p>
+            </div>
+            <div class="relative h-80 w-full">
+              <canvas id="category-breakdown-chart"></canvas>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 3: YEARLY OVERVIEW                                           -->
+      <!-- ================================================================= -->
+      <div id="view-yearly" class="hidden space-y-6">
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="mb-4">
+            <h3 class="text-base font-bold text-slate-900">Yearly Sales Comparison — <span id="yearly-title-year">2026</span></h3>
+            <p class="text-xs text-slate-500">Compare monthly Store Sales (Morning + Evening) and Combined Revenue across January–December.</p>
+          </div>
+          <div class="relative h-80 w-full">
+            <canvas id="yearly-sales-chart"></canvas>
+          </div>
+        </section>
+
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200">
+            <h3 class="text-base font-bold text-slate-900">Yearly Summary Table — <span id="yearly-table-year">2026</span></h3>
+            <p class="text-xs text-slate-500">Click any month row to jump directly to its Daily / Monthly Sheet.</p>
+          </div>
+          <div class="table-scroll overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[820px]">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3.5 px-4">Month</th>
+                  <th class="py-3.5 px-4 text-right text-amber-700">Morning (₱)</th>
+                  <th class="py-3.5 px-4 text-right text-indigo-700">Evening (₱)</th>
+                  <th class="py-3.5 px-4 text-right text-emerald-700 bg-emerald-50/50">Total Daily (₱)</th>
+                  <th class="py-3.5 px-4 text-right text-sky-700">GCash (₱)</th>
+                  <th class="py-3.5 px-4 text-right text-orange-700">Soleco (₱)</th>
+                  <th class="py-3.5 px-4 text-right text-fuchsia-700">KTV (₱)</th>
+                  <th class="py-3.5 px-4 text-right text-slate-900 bg-slate-100/70">Grand Total (₱)</th>
+                </tr>
+              </thead>
+              <tbody id="yearly-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+              <tfoot class="bg-slate-900 text-white font-bold text-sm">
+                <tr>
+                  <td class="py-4 px-4">Yearly Total</td>
+                  <td id="yr-foot-morning" class="py-4 px-4 text-right tabular-nums text-amber-300">₱0.00</td>
+                  <td id="yr-foot-evening" class="py-4 px-4 text-right tabular-nums text-indigo-300">₱0.00</td>
+                  <td id="yr-foot-daily" class="py-4 px-4 text-right tabular-nums text-emerald-300 bg-slate-800">₱0.00</td>
+                  <td id="yr-foot-gcash" class="py-4 px-4 text-right tabular-nums text-sky-300">₱0.00</td>
+                  <td id="yr-foot-soleco" class="py-4 px-4 text-right tabular-nums text-orange-300">₱0.00</td>
+                  <td id="yr-foot-ktv" class="py-4 px-4 text-right tabular-nums text-fuchsia-300">₱0.00</td>
+                  <td id="yr-foot-grand" class="py-4 px-4 text-right tabular-nums text-white bg-indigo-700">₱0.00</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 4: SUPPLIERS DIRECTORY                                       -->
+      <!-- ================================================================= -->
+      <div id="view-suppliers" class="hidden space-y-6">
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Add New Supplier</h3>
+              <p class="text-xs text-slate-500">Save supplier name, company, and contact number for quick reference.</p>
+            </div>
+            <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full self-start sm:self-auto">
+              Total Suppliers: <span id="suppliers-count">0</span>
+            </span>
+          </div>
+
+          <form id="supplier-form" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div class="md:col-span-4">
+              <label for="supplier-name-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Supplier Name *</label>
+              <input id="supplier-name-input" type="text" required placeholder="e.g., Juan Dela Cruz" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+            </div>
+            <div class="md:col-span-4">
+              <label for="supplier-company-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Company Name</label>
+              <input id="supplier-company-input" type="text" placeholder="e.g., ABC Trading Corp." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+            </div>
+            <div class="md:col-span-3">
+              <label for="supplier-contact-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Contact Number *</label>
+              <input id="supplier-contact-input" type="text" required placeholder="e.g., 0917-123-4567" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+            </div>
+            <div class="md:col-span-1">
+              <button type="submit" id="btn-save-supplier" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+                Add
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Suppliers List</h3>
+              <p class="text-xs text-slate-500">Synced privately to your account (works offline).</p>
+            </div>
+            <div class="relative w-full sm:w-64">
+              <input id="supplier-search-input" type="text" placeholder="Search supplier, company, phone..." class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="table-scroll overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[640px]">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3.5 px-5">Supplier Name</th>
+                  <th class="py-3.5 px-5">Company</th>
+                  <th class="py-3.5 px-5">Contact Number</th>
+                  <th class="py-3.5 px-5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="suppliers-table-body" class="divide-y divide-slate-100 text-sm">
+                <!-- Populated dynamically via JS -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-6 text-center text-xs text-slate-400 border-t border-slate-200/70 bg-white mt-auto">
+      <span class="store-brand-name">StoreSales Pro</span> &bull; Private cloud-synced retail sales tracker (Currency: Philippine Peso ₱)
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CUSTOMIZE STORE SETTINGS MODAL (Logo, Name, Background Color)         -->
+  <!-- ===================================================================== -->
+  <div id="settings-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Customize Store</h3>
+          <p class="text-xs text-slate-300">Edit your store name, logo picture, and background color</p>
+        </div>
+        <button type="button" id="settings-close" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-slate-300 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="settings-form" class="p-6 space-y-5">
+        <!-- Store Name -->
+        <div>
+          <label for="setting-store-name" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Store Name</label>
+          <input id="setting-store-name" type="text" placeholder="e.g., My Retail Store" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+
+        <!-- Store Logo Upload -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Store Logo Picture</label>
+          <div class="flex items-center gap-4">
+            <div class="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center text-white overflow-hidden shrink-0 border border-slate-200 shadow-sm">
+              <img id="setting-logo-preview" src="" alt="Logo Preview" class="hidden w-full h-full object-cover" />
+              <svg id="setting-logo-svg" class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+              </svg>
+            </div>
+            <div class="flex flex-col gap-2">
+              <label for="setting-logo-input" class="cursor-pointer inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
+                Upload Picture
+                <input id="setting-logo-input" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button type="button" id="btn-remove-logo" class="text-left text-xs font-semibold text-rose-600 hover:underline hidden">Remove Logo</button>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1.5">Recommended: square image (PNG/JPG). Saved automatically to your account.</p>
+        </div>
+
+        <!-- Background Color -->
+        <div>
+          <label for="setting-bg-color" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Background Color</label>
+          <div class="flex items-center gap-3">
+            <input id="setting-bg-color" type="color" value="#f8fafc" class="w-12 h-10 rounded-xl border border-slate-200 cursor-pointer p-0.5 bg-white" />
+            <input id="setting-bg-hex" type="text" value="#f8fafc" maxlength="7" class="w-28 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-semibold text-slate-700 uppercase" />
+            <button type="button" id="btn-reset-bg" class="text-xs font-semibold text-slate-500 hover:text-slate-800 transition">Reset</button>
+          </div>
+          <div class="flex flex-wrap gap-2 mt-2.5">
+            <button type="button" data-color="#f8fafc" class="bg-preset w-6 h-6 rounded-full border border-slate-300" style="background:#f8fafc" title="Default Slate"></button>
+            <button type="button" data-color="#eef2ff" class="bg-preset w-6 h-6 rounded-full border border-slate-300" style="background:#eef2ff" title="Soft Indigo"></button>
+            <button type="button" data-color="#ecfdf5" class="bg-preset w-6 h-6 rounded-full border border-slate-300" style="background:#ecfdf5" title="Soft Mint"></button>
+            <button type="button" data-color="#fffbeb" class="bg-preset w-6 h-6 rounded-full border border-slate-300" style="background:#fffbeb" title="Warm Cream"></button>
+            <button type="button" data-color="#fdf2f8" class="bg-preset w-6 h-6 rounded-full border border-slate-300" style="background:#fdf2f8" title="Soft Rose"></button>
+            <button type="button" data-color="#e2e8f0" class="bg-preset w-6 h-6 rounded-full border border-slate-300" style="background:#e2e8f0" title="Cool Gray"></button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" id="settings-cancel" class="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-600/20 transition">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- ADD / EDIT DAILY SALES MODAL                                          -->
+  <!-- ===================================================================== -->
+  <div id="edit-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 id="modal-title" class="text-base font-bold">Edit Sales Record</h3>
+          <p id="modal-subtitle" class="text-xs text-slate-300">Enter amounts in Philippine Pesos (₱)</p>
+        </div>
+        <button type="button" id="modal-close" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-slate-300 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="edit-form" class="p-6 space-y-4">
+        <div>
+          <label for="input-day" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Day of Month</label>
+          <select id="input-day" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"></select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="input-morning" class="block text-xs font-semibold uppercase tracking-wider text-amber-700 mb-1">Morning Sales (₱)</label>
+            <input id="input-morning" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500" />
+          </div>
+          <div>
+            <label for="input-evening" class="block text-xs font-semibold uppercase tracking-wider text-indigo-700 mb-1">Evening Sales (₱)</label>
+            <input id="input-evening" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Live Preview of Total Daily Sales -->
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs font-semibold text-emerald-800">Total Daily Sales (Morning + Evening)</span>
+          <span id="modal-preview-daily" class="text-sm font-bold text-emerald-800 tabular-nums">₱0.00</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="input-gcash" class="block text-xs font-semibold uppercase tracking-wider text-sky-700 mb-1">GCash (₱)</label>
+            <input id="input-gcash" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="input-soleco" class="block text-xs font-semibold uppercase tracking-wider text-orange-700 mb-1">Soleco (₱)</label>
+            <input id="input-soleco" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500" />
+          </div>
+          <div>
+            <label for="input-ktv" class="block text-xs font-semibold uppercase tracking-wider text-fuchsia-700 mb-1">KTV (₱)</label>
+            <input id="input-ktv" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-fuchsia-500/30 focus:border-fuchsia-500" />
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-300">Grand Total (All Streams)</span>
+          <span id="modal-preview-grand" class="text-base font-extrabold tabular-nums">₱0.00</span>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 pt-2">
+          <button type="button" id="btn-modal-clear" class="px-4 py-2.5 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold transition">Clear Day</button>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-modal-cancel" class="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">Cancel</button>
+            <button type="submit" id="btn-modal-save" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-600/20 transition">Save Record</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CUSTOM CONFIRM DELETE MODAL                                           -->
+  <!-- ===================================================================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-6 text-center space-y-4">
+      <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+        </svg>
+      </div>
+      <div>
+        <h4 class="text-base font-bold text-slate-900">Clear Sales Record?</h4>
+        <p id="confirm-message" class="text-xs text-slate-500 mt-1">This will remove the saved sales entry for this date.</p>
+      </div>
+      <div class="flex gap-2 justify-center">
+        <button id="confirm-cancel" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-slate-700 transition">Cancel</button>
+        <button id="confirm-ok" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-sm font-semibold text-white transition">Clear Row</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- FIREBASE & APPLICATION LOGIC                                          -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      updateProfile,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      deleteDoc,
+      collection,
+      onSnapshot,
+      initializeFirestore,
+      persistentLocalCache,
+      persistentMultipleTabManager
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Global environment config
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let app, auth, db;
+    let currentUser = null;
+    let unsubscribeSales = null;
+    let unsubscribeExpenses = null;
+    let unsubscribeSettings = null;
+    let unsubscribeSuppliers = null;
+    let expenseSaveTimer = null;
+
+    // Store Customization Settings State
+    let storeSettings = {
+      storeName: 'StoreSales Pro',
+      logoDataUrl: '',
+      bgColor: '#f8fafc'
+    };
+    let pendingLogoDataUrl = '';
+    let currentView = 'daily'; // 'daily' | 'monthly' | 'yearly' | 'suppliers'
+    let dailyChartMode = 'stacked'; // 'stacked' | 'total'
+    let isSignUpMode = false;
+
+    // All user sales records cached in memory: map of "YYYY-MM-DD" => { morning, evening, gcash, soleco, ktv }
+    let salesMap = {};
+    // All user monthly expenses & deduction settings cached in memory: map of "YYYY-MM" => { electricity, water, rentals, lessPercent, salaries: [], misc: [] }
+    let expensesMap = {};
+    // All user suppliers cached in memory
+    let suppliersList = [];
+    let supplierSearchQuery = '';
+
+    // Current Date & Month Names
+    const now = new Date();
+    let selectedYear = now.getFullYear();
+    let selectedMonth = now.getMonth() + 1;
+    const MONTH_NAMES = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+
+    const makeMonthKey = (y, m) => `${y}-${pad2(m)}`;
+    const defaultExpenseRecord = () => ({
+      electricity: 0,
+      water: 0,
+      rentals: 0,
+      lessPercent: 12,
+      salaries: [{ name: '', amount: 0 }],
+      misc: [{ label: '', amount: 0 }]
+    });
+    const getCurrentExpenses = () => {
+      const key = makeMonthKey(selectedYear, selectedMonth);
+      if (!expensesMap[key]) {
+        return defaultExpenseRecord();
+      }
+      const rec = expensesMap[key];
+      return {
+        electricity: Number(rec.electricity) || 0,
+        water: Number(rec.water) || 0,
+        rentals: Number(rec.rentals) || 0,
+        lessPercent: rec.lessPercent !== undefined && rec.lessPercent !== null ? Number(rec.lessPercent) : 12,
+        salaries: Array.isArray(rec.salaries) && rec.salaries.length ? rec.salaries : [{ name: '', amount: 0 }],
+        misc: Array.isArray(rec.misc) && rec.misc.length ? rec.misc : [{ label: '', amount: 0 }]
+      };
+    };
+
+    // Chart.js instances
+    let dailyChart = null;
+    let categoryChart = null;
+    let yearlyChart = null;
+
+    // Helpers
+    const formatPHP = (num) => {
+      const val = Number(num) || 0;
+      return '₱' + val.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const makeDateKey = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
+    const getDaysInMonth = (y, m) => new Date(y, m, 0).getDate();
+
+    const showToast = (message, type = 'success') => {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'info'
+          ? 'bg-slate-800 text-white'
+          : 'bg-emerald-600 text-white';
+      toast.className = `pointer-events-auto rounded-xl px-4 py-3 text-xs font-semibold shadow-lg flex items-center gap-2 ${colors} transition-all duration-300`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    };
+
+    const setLoading = (show, text = 'Loading...') => {
+      const overlay = document.getElementById('loading-overlay');
+      document.getElementById('loading-text').textContent = text;
+      overlay.classList.toggle('hidden', !show);
+      overlay.classList.toggle('flex', show);
+    };
+
+    // Custom confirm modal promise
+    let pendingConfirmResolve = null;
+    const askConfirm = (msg) => {
+      document.getElementById('confirm-message').textContent = msg;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      return new Promise((resolve) => {
+        pendingConfirmResolve = resolve;
+      });
+    };
+
+    document.getElementById('confirm-cancel').addEventListener('click', () => {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      document.getElementById('confirm-modal').classList.remove('flex');
+      if (pendingConfirmResolve) pendingConfirmResolve(false);
+    });
+    document.getElementById('confirm-ok').addEventListener('click', () => {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      document.getElementById('confirm-modal').classList.remove('flex');
+      if (pendingConfirmResolve) pendingConfirmResolve(true);
+    });
+
+    // Populate Year Selector
+    const initDateSelectors = () => {
+      const yearSelect = document.getElementById('select-year');
+      yearSelect.innerHTML = '';
+      for (let y = 2022; y <= 2032; y++) {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = y;
+        if (y === selectedYear) opt.selected = true;
+        yearSelect.appendChild(opt);
+      }
+      document.getElementById('select-month').value = selectedMonth;
+
+      yearSelect.addEventListener('change', (e) => {
+        selectedYear = Number(e.target.value);
+        renderAll();
+      });
+      document.getElementById('select-month').addEventListener('change', (e) => {
+        selectedMonth = Number(e.target.value);
+        renderAll();
+      });
+    };
+
+    // Navigation View Switching
+    const switchView = (view) => {
+      currentView = view;
+      document.getElementById('view-daily').classList.toggle('hidden', view !== 'daily');
+      document.getElementById('view-monthly').classList.toggle('hidden', view !== 'monthly');
+      document.getElementById('view-yearly').classList.toggle('hidden', view !== 'yearly');
+      document.getElementById('view-suppliers').classList.toggle('hidden', view !== 'suppliers');
+      document.getElementById('main-toolbar').classList.toggle('hidden', view === 'suppliers');
+      document.getElementById('month-selector-wrap').classList.toggle('hidden', view === 'yearly' || view === 'suppliers');
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const active = btn.dataset.view === view;
+        btn.className = active
+          ? 'nav-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-indigo-600 shadow-sm transition whitespace-nowrap'
+          : 'nav-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition whitespace-nowrap';
+      });
+
+      renderAll();
+    };
+
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+
+    // Compute Monthly Totals
+    const getMonthData = (year, month) => {
+      const days = getDaysInMonth(year, month);
+      const rows = [];
+      let totalMorning = 0, totalEvening = 0, totalGcash = 0, totalSoleco = 0, totalKtv = 0;
+      let recordedDays = 0;
+
+      for (let d = 1; d <= days; d++) {
+        const key = makeDateKey(year, month, d);
+        const entry = salesMap[key] || { morning: 0, evening: 0, gcash: 0, soleco: 0, ktv: 0 };
+        const morning = Number(entry.morning) || 0;
+        const evening = Number(entry.evening) || 0;
+        const dailyTotal = morning + evening;
+        const gcash = Number(entry.gcash) || 0;
+        const soleco = Number(entry.soleco) || 0;
+        const ktv = Number(entry.ktv) || 0;
+        const grandTotal = dailyTotal + gcash + soleco + ktv;
+
+        if (salesMap[key] && grandTotal > 0) recordedDays++;
+
+        totalMorning += morning;
+        totalEvening += evening;
+        totalGcash += gcash;
+        totalSoleco += soleco;
+        totalKtv += ktv;
+
+        rows.push({ day: d, key, morning, evening, dailyTotal, gcash, soleco, ktv, grandTotal, hasData: !!salesMap[key] });
+      }
+
+      const totalDaily = totalMorning + totalEvening;
+      const totalGrand = totalDaily + totalGcash + totalSoleco + totalKtv;
+
+      return {
+        days,
+        rows,
+        recordedDays,
+        totals: { totalMorning, totalEvening, totalDaily, totalGcash, totalSoleco, totalKtv, totalGrand }
+      };
+    };
+
+    // Render Daily Sheet + KPIs
+    const renderDailyView = () => {
+      const monthName = MONTH_NAMES[selectedMonth - 1];
+      const periodLabel = `${monthName} ${selectedYear}`;
+      document.querySelectorAll('.current-period-label').forEach((el) => (el.textContent = periodLabel));
+      document.getElementById('period-badge-text').textContent = currentView === 'yearly' ? `Year ${selectedYear}` : periodLabel;
+
+      const { days, rows, recordedDays, totals } = getMonthData(selectedYear, selectedMonth);
+
+      // KPI Cards
+      document.getElementById('kpi-morning').textContent = formatPHP(totals.totalMorning);
+      document.getElementById('kpi-evening').textContent = formatPHP(totals.totalEvening);
+      document.getElementById('kpi-daily-total').textContent = formatPHP(totals.totalDaily);
+      document.getElementById('kpi-gcash').textContent = formatPHP(totals.totalGcash);
+      document.getElementById('kpi-soleco').textContent = formatPHP(totals.totalSoleco);
+      document.getElementById('kpi-ktv').textContent = formatPHP(totals.totalKtv);
+      document.getElementById('kpi-grand-total').textContent = formatPHP(totals.totalGrand);
+
+      // Summary View Text
+      document.getElementById('sum-morning').textContent = formatPHP(totals.totalMorning);
+      document.getElementById('sum-evening').textContent = formatPHP(totals.totalEvening);
+      document.getElementById('sum-daily').textContent = formatPHP(totals.totalDaily);
+      document.getElementById('sum-gcash').textContent = formatPHP(totals.totalGcash);
+      document.getElementById('sum-soleco').textContent = formatPHP(totals.totalSoleco);
+      document.getElementById('sum-ktv').textContent = formatPHP(totals.totalKtv);
+      document.getElementById('sum-grand').textContent = formatPHP(totals.totalGrand);
+
+      // Footer Totals
+      document.getElementById('foot-morning').textContent = formatPHP(totals.totalMorning);
+      document.getElementById('foot-evening').textContent = formatPHP(totals.totalEvening);
+      document.getElementById('foot-daily').textContent = formatPHP(totals.totalDaily);
+      document.getElementById('foot-gcash').textContent = formatPHP(totals.totalGcash);
+      document.getElementById('foot-soleco').textContent = formatPHP(totals.totalSoleco);
+      document.getElementById('foot-ktv').textContent = formatPHP(totals.totalKtv);
+      document.getElementById('foot-grand').textContent = formatPHP(totals.totalGrand);
+
+      document.getElementById('recorded-days-count').textContent = recordedDays;
+      document.getElementById('total-days-count').textContent = days;
+
+      // Table Body
+      const tbody = document.getElementById('daily-table-body');
+      tbody.innerHTML = '';
+
+      rows.forEach((r) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-indigo-50/40 transition cursor-pointer group';
+        const isZero = !r.hasData || r.grandTotal === 0;
+        const valClass = (v) => (v > 0 ? 'text-slate-900 font-medium' : 'text-slate-300');
+
+        tr.innerHTML = `
+          <td class="py-3 px-4 sticky left-0 bg-white group-hover:bg-indigo-50/40 border-r border-slate-100 font-semibold text-slate-800 whitespace-nowrap">
+            ${monthName} ${r.day}
+          </td>
+          <td class="py-3 px-4 text-right tabular-nums ${valClass(r.morning)}">${formatPHP(r.morning)}</td>
+          <td class="py-3 px-4 text-right tabular-nums ${valClass(r.evening)}">${formatPHP(r.evening)}</td>
+          <td class="py-3 px-4 text-right tabular-nums font-bold ${r.dailyTotal > 0 ? 'text-emerald-700' : 'text-slate-300'} bg-emerald-50/30">${formatPHP(r.dailyTotal)}</td>
+          <td class="py-3 px-4 text-right tabular-nums ${valClass(r.gcash)}">${formatPHP(r.gcash)}</td>
+          <td class="py-3 px-4 text-right tabular-nums ${valClass(r.soleco)}">${formatPHP(r.soleco)}</td>
+          <td class="py-3 px-4 text-right tabular-nums ${valClass(r.ktv)}">${formatPHP(r.ktv)}</td>
+          <td class="py-3 px-4 text-right tabular-nums font-bold ${r.grandTotal > 0 ? 'text-slate-900' : 'text-slate-300'} bg-slate-50/60">${formatPHP(r.grandTotal)}</td>
+          <td class="py-3 px-4 text-center whitespace-nowrap">
+            <div class="inline-flex items-center gap-1" onclick="event.stopPropagation()">
+              <button class="btn-edit-row px-2.5 py-1 rounded-lg text-xs font-semibold text-indigo-600 hover:bg-indigo-100 transition" data-day="${r.day}">Edit</button>
+              ${!isZero ? `<button class="btn-clear-row px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-100 transition" data-day="${r.day}">Clear</button>` : ''}
+            </div>
+          </td>
+        `;
+
+        tr.addEventListener('click', () => openEditModal(r.day));
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('.btn-edit-row').forEach((btn) => {
+        btn.addEventListener('click', () => openEditModal(Number(btn.dataset.day)));
+      });
+      tbody.querySelectorAll('.btn-clear-row').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const day = Number(btn.dataset.day);
+          const ok = await askConfirm(`Clear all sales recorded for ${monthName} ${day}, ${selectedYear}?`);
+          if (ok) await deleteSalesRecord(selectedYear, selectedMonth, day);
+        });
+      });
+
+      renderExpensesAndFinalSummary(totals);
+    };
+
+    // Update save badge for Monthly Expenses
+    const setExpensesSaveStatus = (state) => {
+      const badge = document.getElementById('expenses-save-status');
+      if (!badge) return;
+      if (state === 'saving') {
+        badge.textContent = 'Saving...';
+        badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+      } else if (state === 'error') {
+        badge.textContent = 'Error';
+        badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+      } else {
+        badge.textContent = 'Saved';
+        badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+      }
+    };
+
+    // Persist Monthly Expenses & Less % to Firestore
+    const persistCurrentExpenses = async () => {
+      if (!currentUser || !db) return;
+      const monthKey = makeMonthKey(selectedYear, selectedMonth);
+      const rec = getCurrentExpenses();
+      setExpensesSaveStatus('saving');
+      try {
+        const ref = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'monthly_expenses', monthKey);
+        await setDoc(ref, {
+          monthKey,
+          year: selectedYear,
+          month: selectedMonth,
+          electricity: Number(rec.electricity) || 0,
+          water: Number(rec.water) || 0,
+          rentals: Number(rec.rentals) || 0,
+          lessPercent: rec.lessPercent !== undefined && !isNaN(rec.lessPercent) ? Number(rec.lessPercent) : 12,
+          salaries: rec.salaries.map((s) => ({ name: s.name || '', amount: Number(s.amount) || 0 })),
+          misc: rec.misc.map((m) => ({ label: m.label || '', amount: Number(m.amount) || 0 })),
+          updatedAt: Date.now()
+        });
+        setExpensesSaveStatus('saved');
+      } catch (err) {
+        console.error('Failed to save monthly expenses:', err);
+        setExpensesSaveStatus('error');
+        showToast('Failed to save monthly expenses.', 'error');
+      }
+    };
+
+    const scheduleSaveExpenses = () => {
+      setExpensesSaveStatus('saving');
+      if (expenseSaveTimer) clearTimeout(expenseSaveTimer);
+      expenseSaveTimer = setTimeout(() => {
+        persistCurrentExpenses();
+      }, 650);
+    };
+
+    const ensureLocalExpense = () => {
+      const key = makeMonthKey(selectedYear, selectedMonth);
+      if (!expensesMap[key]) {
+        expensesMap[key] = defaultExpenseRecord();
+      }
+      return expensesMap[key];
+    };
+
+    // Calculate only the numbers for the Final Summary & Expenses total (called live on input)
+    const updateFinalSummaryNumbers = (totalsOverride = null) => {
+      const totals = totalsOverride || getMonthData(selectedYear, selectedMonth).totals;
+      const rec = getCurrentExpenses();
+
+      const totalSalaries = rec.salaries.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+      const totalMisc = rec.misc.reduce((sum, m) => sum + (Number(m.amount) || 0), 0);
+      const totalExpenses = (Number(rec.electricity) || 0) + (Number(rec.water) || 0) + (Number(rec.rentals) || 0) + totalSalaries + totalMisc;
+
+      const lessPercent = isNaN(rec.lessPercent) ? 12 : Number(rec.lessPercent);
+      const dailyPlusKtv = totals.totalDaily + totals.totalKtv;
+      const lessAmount = dailyPlusKtv * (lessPercent / 100);
+      const netAfterLess = dailyPlusKtv - lessAmount;
+      const grandAll = netAfterLess + totals.totalGcash + totals.totalSoleco;
+      const finalMonthly = grandAll - totalExpenses;
+
+      document.getElementById('calc-total-expenses').textContent = formatPHP(totalExpenses);
+      document.getElementById('calc-daily-total').textContent = formatPHP(totals.totalDaily);
+      document.getElementById('calc-ktv-total').textContent = formatPHP(totals.totalKtv);
+      document.getElementById('calc-daily-ktv-sub').textContent = formatPHP(dailyPlusKtv);
+      document.getElementById('calc-less-label').textContent = lessPercent;
+      document.getElementById('calc-less-amount').textContent = '-' + formatPHP(lessAmount);
+      document.getElementById('calc-net-after-less').textContent = formatPHP(netAfterLess);
+      document.getElementById('calc-gcash-total').textContent = formatPHP(totals.totalGcash);
+      document.getElementById('calc-soleco-total').textContent = formatPHP(totals.totalSoleco);
+      document.getElementById('calc-grand-all').textContent = formatPHP(grandAll);
+      document.getElementById('calc-less-expenses').textContent = '-' + formatPHP(totalExpenses);
+
+      const finalEl = document.getElementById('calc-final-monthly');
+      const banner = document.getElementById('final-total-banner');
+      const label = document.getElementById('final-total-label');
+      const sub = document.getElementById('final-total-sub');
+
+      finalEl.textContent = formatPHP(finalMonthly);
+      if (finalMonthly >= 0) {
+        banner.className = 'px-5 py-5 bg-emerald-50 border-t border-emerald-200 flex items-center justify-between gap-4';
+        label.className = 'text-xs font-bold uppercase tracking-wider text-emerald-700';
+        sub.className = 'text-[11px] text-emerald-600/80';
+        finalEl.className = 'text-2xl font-extrabold tabular-nums text-emerald-700';
+      } else {
+        banner.className = 'px-5 py-5 bg-rose-50 border-t border-rose-200 flex items-center justify-between gap-4';
+        label.className = 'text-xs font-bold uppercase tracking-wider text-rose-700';
+        sub.className = 'text-[11px] text-rose-600/80';
+        finalEl.className = 'text-2xl font-extrabold tabular-nums text-rose-700';
+      }
+
+      return { totalExpenses, lessPercent, dailyPlusKtv, lessAmount, netAfterLess, grandAll, finalMonthly, totalSalaries, totalMisc };
+    };
+
+    // Render Expenses Inputs & Bind Dynamic Rows
+    const renderExpensesAndFinalSummary = (totalsOverride = null) => {
+      const rec = getCurrentExpenses();
+
+      // Fixed inputs
+      const elecInp = document.getElementById('exp-electricity');
+      const waterInp = document.getElementById('exp-water');
+      const rentInp = document.getElementById('exp-rentals');
+      const pctInp = document.getElementById('input-less-percent');
+
+      if (document.activeElement !== elecInp) elecInp.value = rec.electricity ? rec.electricity : '';
+      if (document.activeElement !== waterInp) waterInp.value = rec.water ? rec.water : '';
+      if (document.activeElement !== rentInp) rentInp.value = rec.rentals ? rec.rentals : '';
+      if (document.activeElement !== pctInp) pctInp.value = rec.lessPercent;
+
+      // Dynamic Salary Rows
+      const salaryList = document.getElementById('salary-list');
+      salaryList.innerHTML = '';
+      rec.salaries.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2';
+        row.innerHTML = `
+          <input type="text" data-idx="${idx}" value="${(item.name || '').replace(/"/g, '&quot;')}" placeholder="Employee name" class="salary-name-inp flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          <div class="relative w-32 sm:w-36 shrink-0">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">₱</span>
+            <input type="number" step="0.01" min="0" data-idx="${idx}" value="${item.amount ? item.amount : ''}" placeholder="0.00" class="salary-amt-inp w-full pl-7 pr-2.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+          <button type="button" data-idx="${idx}" class="btn-remove-salary w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0 transition" title="Remove row">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        `;
+        salaryList.appendChild(row);
+      });
+
+      salaryList.querySelectorAll('.salary-name-inp').forEach((inp) => {
+        inp.addEventListener('input', (e) => {
+          const local = ensureLocalExpense();
+          local.salaries[Number(e.target.dataset.idx)].name = e.target.value;
+          scheduleSaveExpenses();
+        });
+      });
+      salaryList.querySelectorAll('.salary-amt-inp').forEach((inp) => {
+        inp.addEventListener('input', (e) => {
+          const local = ensureLocalExpense();
+          local.salaries[Number(e.target.dataset.idx)].amount = Number(e.target.value) || 0;
+          updateFinalSummaryNumbers();
+          scheduleSaveExpenses();
+        });
+      });
+      salaryList.querySelectorAll('.btn-remove-salary').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          const local = ensureLocalExpense();
+          const idx = Number(e.currentTarget.dataset.idx);
+          if (local.salaries.length > 1) {
+            local.salaries.splice(idx, 1);
+          } else {
+            local.salaries[0] = { name: '', amount: 0 };
+          }
+          renderExpensesAndFinalSummary();
+          scheduleSaveExpenses();
+        });
+      });
+
+      // Dynamic Miscellaneous Rows
+      const miscList = document.getElementById('misc-list');
+      miscList.innerHTML = '';
+      rec.misc.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2';
+        row.innerHTML = `
+          <input type="text" data-idx="${idx}" value="${(item.label || '').replace(/"/g, '&quot;')}" placeholder="Description / note" class="misc-label-inp flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          <div class="relative w-32 sm:w-36 shrink-0">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">₱</span>
+            <input type="number" step="0.01" min="0" data-idx="${idx}" value="${item.amount ? item.amount : ''}" placeholder="0.00" class="misc-amt-inp w-full pl-7 pr-2.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+          <button type="button" data-idx="${idx}" class="btn-remove-misc w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0 transition" title="Remove row">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        `;
+        miscList.appendChild(row);
+      });
+
+      miscList.querySelectorAll('.misc-label-inp').forEach((inp) => {
+        inp.addEventListener('input', (e) => {
+          const local = ensureLocalExpense();
+          local.misc[Number(e.target.dataset.idx)].label = e.target.value;
+          scheduleSaveExpenses();
+        });
+      });
+      miscList.querySelectorAll('.misc-amt-inp').forEach((inp) => {
+        inp.addEventListener('input', (e) => {
+          const local = ensureLocalExpense();
+          local.misc[Number(e.target.dataset.idx)].amount = Number(e.target.value) || 0;
+          updateFinalSummaryNumbers();
+          scheduleSaveExpenses();
+        });
+      });
+      miscList.querySelectorAll('.btn-remove-misc').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          const local = ensureLocalExpense();
+          const idx = Number(e.currentTarget.dataset.idx);
+          if (local.misc.length > 1) {
+            local.misc.splice(idx, 1);
+          } else {
+            local.misc[0] = { label: '', amount: 0 };
+          }
+          renderExpensesAndFinalSummary();
+          scheduleSaveExpenses();
+        });
+      });
+
+      updateFinalSummaryNumbers(totalsOverride);
+    };
+
+    // Bind Fixed Expense Inputs & Percentage Input
+    document.getElementById('exp-electricity').addEventListener('input', (e) => {
+      ensureLocalExpense().electricity = Number(e.target.value) || 0;
+      updateFinalSummaryNumbers();
+      scheduleSaveExpenses();
+    });
+    document.getElementById('exp-water').addEventListener('input', (e) => {
+      ensureLocalExpense().water = Number(e.target.value) || 0;
+      updateFinalSummaryNumbers();
+      scheduleSaveExpenses();
+    });
+    document.getElementById('exp-rentals').addEventListener('input', (e) => {
+      ensureLocalExpense().rentals = Number(e.target.value) || 0;
+      updateFinalSummaryNumbers();
+      scheduleSaveExpenses();
+    });
+    document.getElementById('input-less-percent').addEventListener('input', (e) => {
+      const val = e.target.value === '' ? 0 : Number(e.target.value);
+      ensureLocalExpense().lessPercent = isNaN(val) ? 12 : val;
+      updateFinalSummaryNumbers();
+      scheduleSaveExpenses();
+    });
+    document.getElementById('btn-add-salary').addEventListener('click', () => {
+      ensureLocalExpense().salaries.push({ name: '', amount: 0 });
+      renderExpensesAndFinalSummary();
+      scheduleSaveExpenses();
+    });
+    document.getElementById('btn-add-misc').addEventListener('click', () => {
+      ensureLocalExpense().misc.push({ label: '', amount: 0 });
+      renderExpensesAndFinalSummary();
+      scheduleSaveExpenses();
+    });
+    document.getElementById('btn-save-expenses').addEventListener('click', async () => {
+      if (expenseSaveTimer) clearTimeout(expenseSaveTimer);
+      await persistCurrentExpenses();
+      showToast('Monthly expenses saved!');
+    });
+
+    // Render Monthly Bar Charts
+    const renderMonthlyCharts = () => {
+      if (currentView !== 'monthly') return;
+      const { rows, totals } = getMonthData(selectedYear, selectedMonth);
+      const labels = rows.map((r) => `${r.day}`);
+
+      // Daily Sales Chart
+      const dailyCtx = document.getElementById('daily-sales-chart').getContext('2d');
+      if (dailyChart) dailyChart.destroy();
+
+      const datasets = dailyChartMode === 'stacked'
+        ? [
+            {
+              label: 'Morning Sales',
+              data: rows.map((r) => r.morning),
+              backgroundColor: '#f59e0b',
+              borderRadius: 4
+            },
+            {
+              label: 'Evening Sales',
+              data: rows.map((r) => r.evening),
+              backgroundColor: '#4f46e5',
+              borderRadius: 4
+            }
+          ]
+        : [
+            {
+              label: 'Total Daily Sales (Morning + Evening)',
+              data: rows.map((r) => r.dailyTotal),
+              backgroundColor: '#10b981',
+              borderRadius: 6
+            }
+          ];
+
+      dailyChart = new Chart(dailyCtx, {
+        type: 'bar',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } },
+            tooltip: {
+              callbacks: {
+                title: (items) => `${MONTH_NAMES[selectedMonth - 1]} ${items[0].label}, ${selectedYear}`,
+                label: (ctx) => `${ctx.dataset.label}: ${formatPHP(ctx.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: { stacked: dailyChartMode === 'stacked', grid: { display: false } },
+            y: {
+              stacked: dailyChartMode === 'stacked',
+              beginAtZero: true,
+              ticks: { callback: (v) => '₱' + v.toLocaleString() }
+            }
+          }
+        }
+      });
+
+      // Category Breakdown Chart
+      const catCtx = document.getElementById('category-breakdown-chart').getContext('2d');
+      if (categoryChart) categoryChart.destroy();
+
+      categoryChart = new Chart(catCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Morning', 'Evening', 'GCash', 'Soleco', 'KTV'],
+          datasets: [{
+            label: 'Monthly Total (₱)',
+            data: [
+              totals.totalMorning,
+              totals.totalEvening,
+              totals.totalGcash,
+              totals.totalSoleco,
+              totals.totalKtv
+            ],
+            backgroundColor: ['#f59e0b', '#4f46e5', '#0ea5e9', '#f97316', '#c026d3'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.label}: ${formatPHP(ctx.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, ticks: { callback: (v) => '₱' + v.toLocaleString() } }
+          }
+        }
+      });
+    };
+
+    // Chart mode toggle buttons
+    document.getElementById('chart-mode-stacked').addEventListener('click', () => {
+      dailyChartMode = 'stacked';
+      document.getElementById('chart-mode-stacked').className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition';
+      document.getElementById('chart-mode-total').className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-slate-500 hover:text-slate-700 transition';
+      renderMonthlyCharts();
+    });
+    document.getElementById('chart-mode-total').addEventListener('click', () => {
+      dailyChartMode = 'total';
+      document.getElementById('chart-mode-total').className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition';
+      document.getElementById('chart-mode-stacked').className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-slate-500 hover:text-slate-700 transition';
+      renderMonthlyCharts();
+    });
+
+    // Render Yearly Overview Table & Chart
+    const renderYearlyView = () => {
+      document.getElementById('yearly-title-year').textContent = selectedYear;
+      document.getElementById('yearly-table-year').textContent = selectedYear;
+
+      const tbody = document.getElementById('yearly-table-body');
+      tbody.innerHTML = '';
+
+      let yrMorning = 0, yrEvening = 0, yrDaily = 0, yrGcash = 0, yrSoleco = 0, yrKtv = 0, yrGrand = 0;
+      const storeSeries = [];
+      const grandSeries = [];
+
+      for (let m = 1; m <= 12; m++) {
+        const { totals } = getMonthData(selectedYear, m);
+        yrMorning += totals.totalMorning;
+        yrEvening += totals.totalEvening;
+        yrDaily += totals.totalDaily;
+        yrGcash += totals.totalGcash;
+        yrSoleco += totals.totalSoleco;
+        yrKtv += totals.totalKtv;
+        yrGrand += totals.totalGrand;
+
+        storeSeries.push(totals.totalDaily);
+        grandSeries.push(totals.totalGrand);
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-indigo-50/40 transition cursor-pointer';
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-semibold text-slate-800">${MONTH_NAMES[m - 1]}</td>
+          <td class="py-3 px-4 text-right tabular-nums">${formatPHP(totals.totalMorning)}</td>
+          <td class="py-3 px-4 text-right tabular-nums">${formatPHP(totals.totalEvening)}</td>
+          <td class="py-3 px-4 text-right tabular-nums font-bold text-emerald-700 bg-emerald-50/30">${formatPHP(totals.totalDaily)}</td>
+          <td class="py-3 px-4 text-right tabular-nums">${formatPHP(totals.totalGcash)}</td>
+          <td class="py-3 px-4 text-right tabular-nums">${formatPHP(totals.totalSoleco)}</td>
+          <td class="py-3 px-4 text-right tabular-nums">${formatPHP(totals.totalKtv)}</td>
+          <td class="py-3 px-4 text-right tabular-nums font-bold text-slate-900 bg-slate-50/60">${formatPHP(totals.totalGrand)}</td>
+        `;
+        tr.addEventListener('click', () => {
+          selectedMonth = m;
+          document.getElementById('select-month').value = m;
+          switchView('daily');
+        });
+        tbody.appendChild(tr);
+      }
+
+      document.getElementById('yr-foot-morning').textContent = formatPHP(yrMorning);
+      document.getElementById('yr-foot-evening').textContent = formatPHP(yrEvening);
+      document.getElementById('yr-foot-daily').textContent = formatPHP(yrDaily);
+      document.getElementById('yr-foot-gcash').textContent = formatPHP(yrGcash);
+      document.getElementById('yr-foot-soleco').textContent = formatPHP(yrSoleco);
+      document.getElementById('yr-foot-ktv').textContent = formatPHP(yrKtv);
+      document.getElementById('yr-foot-grand').textContent = formatPHP(yrGrand);
+
+      if (currentView !== 'yearly') return;
+
+      const ctx = document.getElementById('yearly-sales-chart').getContext('2d');
+      if (yearlyChart) yearlyChart.destroy();
+
+      yearlyChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: MONTH_NAMES.map((n) => n.slice(0, 3)),
+          datasets: [
+            {
+              label: 'Store Sales (Morning + Evening)',
+              data: storeSeries,
+              backgroundColor: '#10b981',
+              borderRadius: 6
+            },
+            {
+              label: 'Combined Revenue (All Streams)',
+              data: grandSeries,
+              backgroundColor: '#4f46e5',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${formatPHP(ctx.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, ticks: { callback: (v) => '₱' + v.toLocaleString() } }
+          }
+        }
+      });
+    };
+
+    const renderAll = () => {
+      renderDailyView();
+      renderMonthlyCharts();
+      renderYearlyView();
+      renderSuppliersView();
+    };
+
+    // Render Suppliers Directory Table
+    const renderSuppliersView = () => {
+      const tbody = document.getElementById('suppliers-table-body');
+      const countEl = document.getElementById('suppliers-count');
+      if (!tbody || !countEl) return;
+
+      const q = supplierSearchQuery.trim().toLowerCase();
+      const filtered = suppliersList
+        .filter((s) => {
+          if (!q) return true;
+          return (
+            (s.name || '').toLowerCase().includes(q) ||
+            (s.company || '').toLowerCase().includes(q) ||
+            (s.contact || '').toLowerCase().includes(q)
+          );
+        })
+        .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
+      countEl.textContent = suppliersList.length;
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td colspan="4" class="py-10 px-5 text-center text-sm text-slate-400">
+            ${q ? 'No suppliers match your search.' : 'No suppliers added yet. Use the form above to add your first supplier.'}
+          </td>
+        `;
+        tbody.appendChild(tr);
+        return;
+      }
+
+      const escapeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+      filtered.forEach((s) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-indigo-50/30 transition';
+        const telHref = (s.contact || '').replace(/[^+\d]/g, '');
+        tr.innerHTML = `
+          <td class="py-3.5 px-5 font-semibold text-slate-900">${escapeHtml(s.name)}</td>
+          <td class="py-3.5 px-5 text-slate-600">${escapeHtml(s.company || '—')}</td>
+          <td class="py-3.5 px-5 tabular-nums font-medium text-slate-800">
+            ${telHref ? `<a href="tel:${telHref}" class="hover:text-indigo-600 hover:underline">${escapeHtml(s.contact)}</a>` : escapeHtml(s.contact || '—')}
+          </td>
+          <td class="py-3.5 px-5 text-right whitespace-nowrap">
+            <button type="button" data-id="${escapeHtml(s.id)}" class="btn-delete-supplier px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition">Delete</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('.btn-delete-supplier').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          const item = suppliersList.find((x) => x.id === id);
+          const ok = await askConfirm(`Remove supplier "${item?.name || 'this entry'}" from your list?`);
+          if (ok && currentUser && db) {
+            try {
+              await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'suppliers', id));
+              showToast('Supplier removed.', 'info');
+            } catch (err) {
+              console.error('Failed to delete supplier:', err);
+              showToast('Failed to remove supplier.', 'error');
+            }
+          }
+        });
+      });
+    };
+
+    // Add Supplier Form Submit & Search
+    document.getElementById('supplier-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser || !db) return;
+      const nameInput = document.getElementById('supplier-name-input');
+      const companyInput = document.getElementById('supplier-company-input');
+      const contactInput = document.getElementById('supplier-contact-input');
+
+      const name = nameInput.value.trim();
+      const company = companyInput.value.trim();
+      const contact = contactInput.value.trim();
+      if (!name || !contact) {
+        showToast('Please enter both supplier name and contact number.', 'error');
+        return;
+      }
+
+      const newId = 'sup_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      try {
+        await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'suppliers', newId), {
+          name,
+          company,
+          contact,
+          createdAt: Date.now()
+        });
+        nameInput.value = '';
+        companyInput.value = '';
+        contactInput.value = '';
+        showToast(`Added supplier "${name}"`);
+      } catch (err) {
+        console.error('Failed to add supplier:', err);
+        showToast('Failed to add supplier.', 'error');
+      }
+    });
+
+    document.getElementById('supplier-search-input').addEventListener('input', (e) => {
+      supplierSearchQuery = e.target.value || '';
+      renderSuppliersView();
+    });
+
+    // Modal Logic
+    const editModal = document.getElementById('edit-modal');
+    const inputDay = document.getElementById('input-day');
+    const inputMorning = document.getElementById('input-morning');
+    const inputEvening = document.getElementById('input-evening');
+    const inputGcash = document.getElementById('input-gcash');
+    const inputSoleco = document.getElementById('input-soleco');
+    const inputKtv = document.getElementById('input-ktv');
+
+    const updateModalPreview = () => {
+      const m = Number(inputMorning.value) || 0;
+      const e = Number(inputEvening.value) || 0;
+      const g = Number(inputGcash.value) || 0;
+      const s = Number(inputSoleco.value) || 0;
+      const k = Number(inputKtv.value) || 0;
+      const daily = m + e;
+      document.getElementById('modal-preview-daily').textContent = formatPHP(daily);
+      document.getElementById('modal-preview-grand').textContent = formatPHP(daily + g + s + k);
+    };
+
+    [inputMorning, inputEvening, inputGcash, inputSoleco, inputKtv].forEach((inp) => {
+      inp.addEventListener('input', updateModalPreview);
+    });
+
+    const loadDayIntoModal = (day) => {
+      const key = makeDateKey(selectedYear, selectedMonth, day);
+      const entry = salesMap[key] || {};
+      inputMorning.value = entry.morning ? entry.morning : '';
+      inputEvening.value = entry.evening ? entry.evening : '';
+      inputGcash.value = entry.gcash ? entry.gcash : '';
+      inputSoleco.value = entry.soleco ? entry.soleco : '';
+      inputKtv.value = entry.ktv ? entry.ktv : '';
+      document.getElementById('modal-title').textContent = `${MONTH_NAMES[selectedMonth - 1]} ${day}, ${selectedYear}`;
+      updateModalPreview();
+    };
+
+    const openEditModal = (day = 1) => {
+      const days = getDaysInMonth(selectedYear, selectedMonth);
+      inputDay.innerHTML = '';
+      for (let d = 1; d <= days; d++) {
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.textContent = `${MONTH_NAMES[selectedMonth - 1]} ${d}, ${selectedYear}`;
+        if (d === day) opt.selected = true;
+        inputDay.appendChild(opt);
+      }
+      loadDayIntoModal(day);
+      editModal.classList.remove('hidden');
+      editModal.classList.add('flex');
+    };
+
+    const closeEditModal = () => {
+      editModal.classList.add('hidden');
+      editModal.classList.remove('flex');
+    };
+
+    inputDay.addEventListener('change', (e) => loadDayIntoModal(Number(e.target.value)));
+    document.getElementById('modal-close').addEventListener('click', closeEditModal);
+    document.getElementById('btn-modal-cancel').addEventListener('click', closeEditModal);
+    document.getElementById('btn-quick-add').addEventListener('click', () => {
+      const defaultDay = (selectedYear === now.getFullYear() && selectedMonth === now.getMonth() + 1) ? now.getDate() : 1;
+      openEditModal(defaultDay);
+    });
+
+    // Firestore Save & Delete Operations
+    const saveSalesRecord = async (year, month, day, data) => {
+      if (!currentUser || !db) return;
+      const key = makeDateKey(year, month, day);
+      try {
+        const ref = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'daily_sales', key);
+        await setDoc(ref, {
+          dateKey: key,
+          year,
+          month,
+          day,
+          morning: Number(data.morning) || 0,
+          evening: Number(data.evening) || 0,
+          gcash: Number(data.gcash) || 0,
+          soleco: Number(data.soleco) || 0,
+          ktv: Number(data.ktv) || 0,
+          updatedAt: Date.now()
+        });
+        showToast(`Saved sales for ${MONTH_NAMES[month - 1]} ${day}, ${year}`);
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to save record. Please try again.', 'error');
+      }
+    };
+
+    const deleteSalesRecord = async (year, month, day) => {
+      if (!currentUser || !db) return;
+      const key = makeDateKey(year, month, day);
+      try {
+        const ref = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'daily_sales', key);
+        await deleteDoc(ref);
+        showToast(`Cleared record for ${MONTH_NAMES[month - 1]} ${day}, ${year}`, 'info');
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to clear record.', 'error');
+      }
+    };
+
+    document.getElementById('edit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const day = Number(inputDay.value);
+      const data = {
+        morning: Number(inputMorning.value) || 0,
+        evening: Number(inputEvening.value) || 0,
+        gcash: Number(inputGcash.value) || 0,
+        soleco: Number(inputSoleco.value) || 0,
+        ktv: Number(inputKtv.value) || 0
+      };
+      await saveSalesRecord(selectedYear, selectedMonth, day, data);
+      closeEditModal();
+    });
+
+    document.getElementById('btn-modal-clear').addEventListener('click', async () => {
+      const day = Number(inputDay.value);
+      const ok = await askConfirm(`Clear all sales recorded for ${MONTH_NAMES[selectedMonth - 1]} ${day}, ${selectedYear}?`);
+      if (ok) {
+        await deleteSalesRecord(selectedYear, selectedMonth, day);
+        closeEditModal();
+      }
+    });
+
+    // Export Monthly CSV
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      const { rows, totals } = getMonthData(selectedYear, selectedMonth);
+      const monthName = MONTH_NAMES[selectedMonth - 1];
+      const headers = ['Date', 'Morning Sales', 'Evening Sales', 'Total Daily Sales', 'GCash Sales', 'Soleco Sales', 'KTV Sales', 'Grand Total'];
+      const lines = [headers.join(',')];
+
+      rows.forEach((r) => {
+        lines.push([
+          `"${monthName} ${r.day}, ${selectedYear}"`,
+          r.morning.toFixed(2),
+          r.evening.toFixed(2),
+          r.dailyTotal.toFixed(2),
+          r.gcash.toFixed(2),
+          r.soleco.toFixed(2),
+          r.ktv.toFixed(2),
+          r.grandTotal.toFixed(2)
+        ].join(','));
+      });
+
+      lines.push([
+        '"MONTHLY TOTAL"',
+        totals.totalMorning.toFixed(2),
+        totals.totalEvening.toFixed(2),
+        totals.totalDaily.toFixed(2),
+        totals.totalGcash.toFixed(2),
+        totals.totalSoleco.toFixed(2),
+        totals.totalKtv.toFixed(2),
+        totals.totalGrand.toFixed(2)
+      ].join(','));
+
+      // Append Expenses & Final Monthly Summary to CSV
+      const exp = getCurrentExpenses();
+      const calc = updateFinalSummaryNumbers(totals);
+      lines.push('');
+      lines.push('"MONTHLY EXPENSES SUMMARY","Amount (PHP)"');
+      lines.push(`"Electricity",${exp.electricity.toFixed(2)}`);
+      lines.push(`"Water",${exp.water.toFixed(2)}`);
+      lines.push(`"Rentals",${exp.rentals.toFixed(2)}`);
+      exp.salaries.forEach((s) => {
+        if ((s.name && s.name.trim()) || (Number(s.amount) || 0) > 0) {
+          lines.push(`"Salary: ${(s.name || 'Unnamed').replace(/"/g, '""')}",${(Number(s.amount) || 0).toFixed(2)}`);
+        }
+      });
+      exp.misc.forEach((m) => {
+        if ((m.label && m.label.trim()) || (Number(m.amount) || 0) > 0) {
+          lines.push(`"Misc: ${(m.label || 'Item').replace(/"/g, '""')}",${(Number(m.amount) || 0).toFixed(2)}`);
+        }
+      });
+      lines.push(`"TOTAL MONTHLY EXPENSES",${calc.totalExpenses.toFixed(2)}`);
+
+      lines.push('');
+      lines.push('"FINAL MONTHLY COMPUTATION","Amount (PHP)"');
+      lines.push(`"Overall Total Daily Sales",${totals.totalDaily.toFixed(2)}`);
+      lines.push(`"Overall KTV Sales",${totals.totalKtv.toFixed(2)}`);
+      lines.push(`"Subtotal (Daily + KTV)",${calc.dailyPlusKtv.toFixed(2)}`);
+      lines.push(`"Less ${calc.lessPercent}%",-${calc.lessAmount.toFixed(2)}`);
+      lines.push(`"Net After Less ${calc.lessPercent}%",${calc.netAfterLess.toFixed(2)}`);
+      lines.push(`"Add: GCash Sales",${totals.totalGcash.toFixed(2)}`);
+      lines.push(`"Add: Soleco Sales",${totals.totalSoleco.toFixed(2)}`);
+      lines.push(`"GRAND TOTAL OF ALL",${calc.grandAll.toFixed(2)}`);
+      lines.push(`"Less: Total Monthly Expenses",-${calc.totalExpenses.toFixed(2)}`);
+      lines.push(`"FINAL MONTHLY TOTAL",${calc.finalMonthly.toFixed(2)}`);
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `StoreSales_${monthName}_${selectedYear}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${monthName} ${selectedYear} CSV`);
+    });
+
+    // Apply Store Settings (Name, Logo, Background Color) to UI
+    const applyStoreSettings = (settings) => {
+      const name = (settings.storeName && settings.storeName.trim()) ? settings.storeName.trim() : 'StoreSales Pro';
+      const logo = settings.logoDataUrl || '';
+      const bg = settings.bgColor || '#f8fafc';
+
+      document.querySelectorAll('.store-brand-name').forEach((el) => (el.textContent = name));
+      document.title = name;
+      document.body.style.backgroundColor = bg;
+      syncPwaMetadata(name, logo);
+      const toggleLogo = (imgId, svgId) => {
+        const img = document.getElementById(imgId);
+        const svg = document.getElementById(svgId);
+        if (!img || !svg) return;
+        if (logo) {
+          img.src = logo;
+          img.classList.remove('hidden');
+          svg.classList.add('hidden');
+        } else {
+          img.src = '';
+          img.classList.add('hidden');
+          svg.classList.remove('hidden');
+        }
+      };
+
+      toggleLogo('auth-logo-img', 'auth-logo-svg');
+      toggleLogo('header-logo-img', 'header-logo-svg');
+    };
+
+    // Settings Modal Logic
+    const settingsModal = document.getElementById('settings-modal');
+    const settingStoreName = document.getElementById('setting-store-name');
+    const settingLogoPreview = document.getElementById('setting-logo-preview');
+    const settingLogoSvg = document.getElementById('setting-logo-svg');
+    const settingLogoInput = document.getElementById('setting-logo-input');
+    const btnRemoveLogo = document.getElementById('btn-remove-logo');
+    const settingBgColor = document.getElementById('setting-bg-color');
+    const settingBgHex = document.getElementById('setting-bg-hex');
+
+    const updateSettingsLogoPreview = (url) => {
+      if (url) {
+        settingLogoPreview.src = url;
+        settingLogoPreview.classList.remove('hidden');
+        settingLogoSvg.classList.add('hidden');
+        btnRemoveLogo.classList.remove('hidden');
+      } else {
+        settingLogoPreview.src = '';
+        settingLogoPreview.classList.add('hidden');
+        settingLogoSvg.classList.remove('hidden');
+        btnRemoveLogo.classList.add('hidden');
+      }
+    };
+
+    const openSettingsModal = () => {
+      settingStoreName.value = storeSettings.storeName || 'StoreSales Pro';
+      pendingLogoDataUrl = storeSettings.logoDataUrl || '';
+      updateSettingsLogoPreview(pendingLogoDataUrl);
+      const bg = storeSettings.bgColor || '#f8fafc';
+      settingBgColor.value = bg;
+      settingBgHex.value = bg;
+      settingsModal.classList.remove('hidden');
+      settingsModal.classList.add('flex');
+    };
+
+    const closeSettingsModal = () => {
+      settingsModal.classList.add('hidden');
+      settingsModal.classList.remove('flex');
+      document.body.style.backgroundColor = storeSettings.bgColor || '#f8fafc';
+    };
+
+    document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
+    document.getElementById('btn-header-logo').addEventListener('click', openSettingsModal);
+    document.getElementById('settings-close').addEventListener('click', closeSettingsModal);
+    document.getElementById('settings-cancel').addEventListener('click', closeSettingsModal);
+
+    // Handle Logo Picture Upload & Resize (keeps Firestore document well under 1MB)
+    settingLogoInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxSize = 256;
+          let { width, height } = img;
+          if (width > height) {
+            if (width > maxSize) {
+              height = Math.round((height * maxSize) / width);
+              width = maxSize;
+            }
+          } else {
+            if (height > maxSize) {
+              width = Math.round((width * maxSize) / height);
+              height = maxSize;
+            }
+          }
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          pendingLogoDataUrl = canvas.toDataURL('image/png', 0.85);
+          updateSettingsLogoPreview(pendingLogoDataUrl);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    btnRemoveLogo.addEventListener('click', () => {
+      pendingLogoDataUrl = '';
+      settingLogoInput.value = '';
+      updateSettingsLogoPreview('');
+    });
+
+    // Live Background Color Preview & Presets
+    settingBgColor.addEventListener('input', (e) => {
+      settingBgHex.value = e.target.value;
+      document.body.style.backgroundColor = e.target.value;
+    });
+    settingBgHex.addEventListener('input', (e) => {
+      const val = e.target.value.trim();
+      if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+        settingBgColor.value = val;
+        document.body.style.backgroundColor = val;
+      }
+    });
+    document.getElementById('btn-reset-bg').addEventListener('click', () => {
+      settingBgColor.value = '#f8fafc';
+      settingBgHex.value = '#f8fafc';
+      document.body.style.backgroundColor = '#f8fafc';
+    });
+    document.querySelectorAll('.bg-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = btn.dataset.color;
+        settingBgColor.value = c;
+        settingBgHex.value = c;
+        document.body.style.backgroundColor = c;
+      });
+    });
+
+    // Save Store Settings to Firestore
+    document.getElementById('settings-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser || !db) return;
+      const newSettings = {
+        storeName: settingStoreName.value.trim() || 'StoreSales Pro',
+        logoDataUrl: pendingLogoDataUrl,
+        bgColor: settingBgColor.value || '#f8fafc',
+        updatedAt: Date.now()
+      };
+      try {
+        const ref = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'settings', 'store_profile');
+        await setDoc(ref, newSettings);
+        storeSettings = newSettings;
+        applyStoreSettings(storeSettings);
+        settingsModal.classList.add('hidden');
+        settingsModal.classList.remove('flex');
+        showToast('Store settings saved!');
+      } catch (err) {
+        console.error('Failed to save store settings:', err);
+        showToast('Failed to save store settings.', 'error');
+      }
+    });
+
+    // Subscribe to User's Sales Collection
+    const subscribeToSales = (uid) => {
+      if (unsubscribeSales) unsubscribeSales();
+      if (unsubscribeExpenses) unsubscribeExpenses();
+      if (unsubscribeSettings) unsubscribeSettings();
+      if (unsubscribeSuppliers) unsubscribeSuppliers();
+
+      const colRef = collection(db, 'artifacts', appId, 'users', uid, 'daily_sales');
+      setLoading(true, 'Syncing your sales records...');
+      unsubscribeSales = onSnapshot(
+        colRef,
+        (snapshot) => {
+          salesMap = {};
+          snapshot.forEach((docSnap) => {
+            salesMap[docSnap.id] = docSnap.data();
+          });
+          setLoading(false);
+          renderAll();
+        },
+        (error) => {
+          console.error('Firestore snapshot error:', error);
+          setLoading(false);
+          showToast('Error syncing sales data.', 'error');
+        }
+      );
+
+      const expColRef = collection(db, 'artifacts', appId, 'users', uid, 'monthly_expenses');
+      unsubscribeExpenses = onSnapshot(
+        expColRef,
+        (snapshot) => {
+          expensesMap = {};
+          snapshot.forEach((docSnap) => {
+            expensesMap[docSnap.id] = docSnap.data();
+          });
+          renderExpensesAndFinalSummary();
+        },
+        (error) => {
+          console.error('Firestore expenses snapshot error:', error);
+        }
+      );
+
+      const settingsRef = doc(db, 'artifacts', appId, 'users', uid, 'settings', 'store_profile');
+      unsubscribeSettings = onSnapshot(
+        settingsRef,
+        (docSnap) => {
+          if (docSnap.exists()) {
+            storeSettings = {
+              storeName: docSnap.data().storeName || 'StoreSales Pro',
+              logoDataUrl: docSnap.data().logoDataUrl || '',
+              bgColor: docSnap.data().bgColor || '#f8fafc'
+            };
+          } else {
+            storeSettings = { storeName: 'StoreSales Pro', logoDataUrl: '', bgColor: '#f8fafc' };
+          }
+          applyStoreSettings(storeSettings);
+        },
+        (error) => {
+          console.error('Firestore settings snapshot error:', error);
+        }
+      );
+
+      const suppliersColRef = collection(db, 'artifacts', appId, 'users', uid, 'suppliers');
+      unsubscribeSuppliers = onSnapshot(
+        suppliersColRef,
+        (snapshot) => {
+          suppliersList = [];
+          snapshot.forEach((docSnap) => {
+            suppliersList.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          renderSuppliersView();
+        },
+        (error) => {
+          console.error('Firestore suppliers snapshot error:', error);
+        }
+      );
+    };
+
+    // Auth UI Elements & Mode Toggle
+    const tabSignIn = document.getElementById('tab-signin');
+    const tabSignUp = document.getElementById('tab-signup');
+    const nameFieldWrap = document.getElementById('name-field-wrap');
+    const authSubmitBtn = document.getElementById('auth-submit-btn');
+    const authError = document.getElementById('auth-error');
+
+    const setAuthMode = (signUp) => {
+      isSignUpMode = signUp;
+      authError.classList.add('hidden');
+      if (signUp) {
+        tabSignUp.className = 'flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition';
+        tabSignIn.className = 'flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition';
+        nameFieldWrap.classList.remove('hidden');
+        authSubmitBtn.textContent = 'Create Account';
+      } else {
+        tabSignIn.className = 'flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition';
+        tabSignUp.className = 'flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition';
+        nameFieldWrap.classList.add('hidden');
+        authSubmitBtn.textContent = 'Sign In to Dashboard';
+      }
+    };
+
+    tabSignIn.addEventListener('click', () => setAuthMode(false));
+    tabSignUp.addEventListener('click', () => setAuthMode(true));
+
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      authError.classList.add('hidden');
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const name = document.getElementById('auth-name').value.trim();
+
+      setLoading(true, isSignUpMode ? 'Creating your account...' : 'Signing in...');
+      try {
+        if (isSignUpMode) {
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          if (name) await updateProfile(cred.user, { displayName: name });
+          showToast('Account created! Welcome to StoreSales Pro.');
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+          showToast('Welcome back!');
+        }
+      } catch (err) {
+        setLoading(false);
+        authError.textContent = err.message.replace('Firebase: ', '');
+        authError.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('btn-guest-login').addEventListener('click', async () => {
+      setLoading(true, 'Starting owner session...');
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        setLoading(false);
+        showToast('Could not start session.', 'error');
+      }
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', async () => {
+      if (unsubscribeSales) {
+        unsubscribeSales();
+        unsubscribeSales = null;
+      }
+      if (unsubscribeExpenses) {
+        unsubscribeExpenses();
+        unsubscribeExpenses = null;
+      }
+      if (unsubscribeSettings) {
+        unsubscribeSettings();
+        unsubscribeSettings = null;
+      }
+      if (unsubscribeSuppliers) {
+        unsubscribeSuppliers();
+        unsubscribeSuppliers = null;
+      }
+      salesMap = {};
+      expensesMap = {};
+      suppliersList = [];
+      await signOut(auth);
+      showToast('Signed out safely.', 'info');
+    });
+
+    // Initialize App
+    initDateSelectors();
+    switchView('daily');
+    syncPwaMetadata(storeSettings.storeName, storeSettings.logoDataUrl);
+    registerOfflineServiceWorker();
+    initNetworkStatus();
+
+    if (firebaseConfig) {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      try {
+        db = initializeFirestore(app, {
+          localCache: persistentLocalCache({
+            tabManager: persistentMultipleTabManager()
+          })
+        });
+      } catch (e) {
+        db = getFirestore(app);
+      }
+      onAuthStateChanged(auth, (user) => {
+        currentUser = user;
+        const authScreen = document.getElementById('auth-screen');
+        const appShell = document.getElementById('app-shell');
+
+        if (user) {
+          authScreen.classList.add('hidden');
+          appShell.classList.remove('hidden');
+          document.getElementById('user-display-name').textContent = user.displayName || (user.isAnonymous ? 'Guest Owner' : 'Store Owner');
+          document.getElementById('user-display-email').textContent = user.email || 'Anonymous Session';
+          subscribeToSales(user.uid);
+        } else {
+          appShell.classList.add('hidden');
+          authScreen.classList.remove('hidden');
+          setLoading(false);
+          applyStoreSettings(storeSettings);
+        }
+      });
+    } else {
+      showToast('Firebase config is not available in this environment.', 'error');
+    }
+  </script>
+  <script>
+    // Generates a default SVG icon data URL for PWA manifest & iOS home screen
+    function createDefaultIconUrl() {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#4f46e5"/><rect x="108" y="280" width="64" height="128" rx="16" fill="#fff"/><rect x="224" y="200" width="64" height="208" rx="16" fill="#fff"/><rect x="340" y="120" width="64" height="288" rx="16" fill="#fff"/></svg>`;
+      return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+    }
+
+    // Updates dynamic Web App Manifest & Apple Touch Icon with current store name/logo
+    function syncPwaMetadata(storeName, logoDataUrl) {
+      try {
+        const iconUrl = logoDataUrl || createDefaultIconUrl();
+        const appleLink = document.getElementById('apple-touch-icon-link');
+        if (appleLink) appleLink.href = iconUrl;
+
+        const manifest = {
+          name: storeName || 'StoreSales Pro',
+          short_name: (storeName || 'StoreSales').slice(0, 12),
+          start_url: './',
+          display: 'standalone',
+          background_color: '#f8fafc',
+          theme_color: '#0f172a',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: logoDataUrl ? 'image/png' : 'image/svg+xml', purpose: 'any' },
+            { src: iconUrl, sizes: '512x512', type: logoDataUrl ? 'image/png' : 'image/svg+xml', purpose: 'any' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestLink = document.getElementById('pwa-manifest-link');
+        if (manifestLink) {
+          if (manifestLink.dataset.blobUrl) URL.revokeObjectURL(manifestLink.dataset.blobUrl);
+          const url = URL.createObjectURL(blob);
+          manifestLink.dataset.blobUrl = url;
+          manifestLink.href = url;
+        }
+      } catch (err) {
+        console.debug('Manifest sync skipped:', err);
+      }
+    }
+
+    // Registers an inline Service Worker to cache the app shell for offline opening
+    function registerOfflineServiceWorker() {
+      if (!('serviceWorker' in navigator)) return;
+      const swCode = `
+        const CACHE_NAME = 'storesales-shell-v1';
+        self.addEventListener('install', (event) => {
+          event.waitUntil(
+            caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {}))
+          );
+          self.skipWaiting();
+        });
+        self.addEventListener('activate', (event) => {
+          event.waitUntil(
+            caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+          );
+          self.clients.claim();
+        });
+        self.addEventListener('fetch', (event) => {
+          if (event.request.method !== 'GET') return;
+          const url = new URL(event.request.url);
+          if (url.origin !== self.location.origin) return;
+          event.respondWith(
+            caches.match(event.request).then((cached) => {
+              const networkFetch = fetch(event.request).then((res) => {
+                if (res && res.status === 200) {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                }
+                return res;
+              }).catch(() => cached);
+              return cached || networkFetch;
+            })
+          );
+        });
+      `;
+      const blob = new Blob([swCode], { type: 'application/javascript' });
+      const swUrl = URL.createObjectURL(blob);
+      navigator.serviceWorker.register(swUrl).catch((err) => console.debug('SW registration skipped:', err));
+    }
+
+    // Tracks online/offline state for the header pill
+    function initNetworkStatus() {
+      const updateStatus = () => {
+        const online = navigator.onLine;
+        const badge = document.getElementById('network-badge');
+        const dot = document.getElementById('network-dot');
+        const text = document.getElementById('network-text');
+        if (!badge || !dot || !text) return;
+        if (online) {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+          text.textContent = 'Online';
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+          text.textContent = 'Offline (Queued)';
+        }
+      };
+      window.addEventListener('online', updateStatus);
+      window.addEventListener('offline', updateStatus);
+      updateStatus();
+    }
+  </script>
+</body>
+</html>
